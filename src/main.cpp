@@ -1,4 +1,5 @@
 #include "main.h"
+#include <cmath>
 #include "pros/adi.hpp"
 #include "pros/rtos.hpp"
 #include "pros/motors.hpp"
@@ -90,30 +91,103 @@ void competition_initialize() {}
 
 // ======================== Time Based =======================
 
-void autonomous() {
-	// Starting the motors
+void timebase_autonomous() {
+	// Example times in milliseconds: measure and adjust these on your robot.
+	// Time-based code cannot sense the wall or measure an exact distance.
+	// Both motors must be configured so positive velocity drives forward.
+	const int stem_time = 3000;      // Start -> junction, 1 m from the wall
+	const int two_meter_time = 8000; // Time to travel 2 m at 50 RPM
+	const int turn_90_time = 1000;   // Time to turn right 90 degrees
+
+	// 1) Drive forward to the junction (1 m away from the wall).
 	left_wheels.move_velocity(50);
 	right_wheels.move_velocity(50);
+	pros::delay(stem_time);
 
-	// Adding a delay
-	pros::delay(3000);            // 3000 ms = 3 seconds
-
-	// Stopping motors 
+	// Stop briefly before the next movement.
 	left_wheels.move_velocity(0);
 	right_wheels.move_velocity(0);
+	pros::delay(200);
 
-	// 1) How do you turn the robot left and right?
-	// 2) How do you make the robot travel a specific distance?
-	// 3) What could be the reason that the robot doesn’t drive perfectly straight?
-	
-	//	Make an algorithm that drives the robot in a T shape:
-	//	1. Drive until 1 meter away from the end wall
-	//	2. Turn right and drive for 2m
-	//	3. Reverses 2m
-	//	4. Turns 180 degrees and drives 2m again
-	//	5. Reverses 2m
-	//	6. Turns right and drives back to its start position 
-	
+	// 2a) Turn right 90 degrees.
+	left_wheels.move_velocity(50);
+	right_wheels.move_velocity(-50);
+	pros::delay(turn_90_time);
+
+	// Stop briefly before the next movement.
+	left_wheels.move_velocity(0);
+	right_wheels.move_velocity(0);
+	pros::delay(200);
+
+	// 2b) Drive forward 2 m.
+	left_wheels.move_velocity(50);
+	right_wheels.move_velocity(50);
+	pros::delay(two_meter_time);
+
+	// Stop briefly before the next movement.
+	left_wheels.move_velocity(0);
+	right_wheels.move_velocity(0);
+	pros::delay(200);
+
+	// 3) Reverse 2 m to the junction.
+	left_wheels.move_velocity(-50);
+	right_wheels.move_velocity(-50);
+	pros::delay(two_meter_time);
+
+	// Stop briefly before the next movement.
+	left_wheels.move_velocity(0);
+	right_wheels.move_velocity(0);
+	pros::delay(200);
+
+	// 4a) Turn right 180 degrees to face the other side.
+	left_wheels.move_velocity(50);
+	right_wheels.move_velocity(-50);
+	pros::delay(2 * turn_90_time);
+
+	// Stop briefly before the next movement.
+	left_wheels.move_velocity(0);
+	right_wheels.move_velocity(0);
+	pros::delay(200);
+
+	// 4b) Drive forward 2 m.
+	left_wheels.move_velocity(50);
+	right_wheels.move_velocity(50);
+	pros::delay(two_meter_time);
+
+	// Stop briefly before the next movement.
+	left_wheels.move_velocity(0);
+	right_wheels.move_velocity(0);
+	pros::delay(200);
+
+	// 5) Reverse 2 m to the junction.
+	left_wheels.move_velocity(-50);
+	right_wheels.move_velocity(-50);
+	pros::delay(two_meter_time);
+
+	// Stop briefly before the next movement.
+	left_wheels.move_velocity(0);
+	right_wheels.move_velocity(0);
+	pros::delay(200);
+
+	// 6a) Turn right 90 degrees to face the starting position.
+	left_wheels.move_velocity(50);
+	right_wheels.move_velocity(-50);
+	pros::delay(turn_90_time);
+
+	// Stop briefly before the next movement.
+	left_wheels.move_velocity(0);
+	right_wheels.move_velocity(0);
+	pros::delay(200);
+
+	// 6b) Drive back to the starting position.
+	left_wheels.move_velocity(50);
+	right_wheels.move_velocity(50);
+	pros::delay(stem_time);
+
+	// Stop briefly before the next movement.
+	left_wheels.move_velocity(0);
+	right_wheels.move_velocity(0);
+	pros::delay(200);
 }
 
 
@@ -122,83 +196,208 @@ void autonomous() {
 // ===================================================================== Motor Encoding =====================================================================
 // ==========================================================================================================================================================
 
-// Move relative can be done with ticks.
+// An encoder measures how far the MOTOR has turned.
+// 360 motor degrees = one full motor revolution, NOT a 360-degree robot turn.
 
-// Alternatively, you can use wheel diameter and gear ratio to calculate
-// the number of ticks to move a certain distance.
+void motor_encoding_autonomous() {
+	left_wheels.set_encoder_units(E_MOTOR_ENCODER_DEGREES);
+	right_wheels.set_encoder_units(E_MOTOR_ENCODER_DEGREES);
 
-// 1800 ticks/rev with 36:1 gears
-// 900 ticks/rev with 18:1 gears
-// 300 ticks/rev with 6:1 gears
+	// Starting examples from the lesson, NOT measured distances or turns.
+	// Adjust these on your robot to reach the junction, travel 2 m, and turn 90 degrees.
+	const int forward_degrees = 4500; // how to come out with the right value？
+	const int two_meter_degrees = 1500;
+	const int turn_degrees = 700;
 
-// TASK: Finish the code below so it completes the same T shape as above, but using motor encoding.
-
-/*============================ Delete  
- void autonomous() {
-	const int timeout = 1500; // 2 seconds timeout for each step
+	// A time limit prevents waiting forever if a motor gets stuck.
+	const int timeout = 15000; // milliseconds
 	int elapsed_time = 0;
 
-	// ------------------  1) drive forward  ------------------
-	// reset encoders
+	// ------------------ 1) Forward to the junction (aim for 1 m from the wall). ------------------
+	// Reset the encoder readings to zero.
 	left_wheels.tare_position();
 	right_wheels.tare_position();
 
-	// Degrees, speed
-	left_wheels.move_absolute(4500, 100);
-	right_wheels.move_absolute(4500, 100);
- 	
-	// Delay until previous step is finished
-	while ( elapsed_time < timeout && ( fabs(left_wheels.get_position() - left_wheels.get_target_position()) > 10 ||
-    	fabs(right_wheels.get_position() - right_wheels.get_target_position()) > 10) ){
-		pros::lcd::print(0, "Working on 1!");
-    	pros::delay(10);
-		elapsed_time += 10; // Increment elapsed time by 10 ms
-	}
+	// move_relative(degrees, speed): turn this many degrees at 100 RPM.
+	left_wheels.move_relative(forward_degrees, 100);
+	right_wheels.move_relative(forward_degrees, 100);
 
-	pros::lcd::print(0, "done 1!");
+	// These commands start the motors but do not wait for them!
+	// fabs means absolute value: how far are we from the target?
+	// || means OR: keep waiting if either motor is more than 10 degrees away.
 	elapsed_time = 0;
-
-
-	// ------------------  2) Turn right and go forward  ------------------
-	// reset encoders
-	left_wheels.tare_position();
-	right_wheels.tare_position();
-
-	// Degrees, speed
-	left_wheels.move_relative(700, 100);
-	right_wheels.move_relative(-700, 100);
-
- 	while ( elapsed_time < timeout && ( fabs(left_wheels.get_position() - left_wheels.get_target_position()) > 10 ||
-       fabs(right_wheels.get_position() - right_wheels.get_target_position()) > 10) ){
-		pros::lcd::print(0, "Working on 2a!");
-	    pros::delay(10);
-		elapsed_time += 10; // Increment elapsed time by 10 ms
-	}
-	pros::lcd::print(0, "done 2a!");
-	elapsed_time = 0;
-
-
-	// reset encoders
-	left_wheels.tare_position();
-	right_wheels.tare_position();
-
-	// Degrees, speed
-	left_wheels.move_relative(1500, 100);
-	right_wheels.move_relative(1500, 100);
-
-	while ( elapsed_time < timeout && ( fabs(left_wheels.get_position() - left_wheels.get_target_position()) > 10 ||
-		fabs(right_wheels.get_position() - right_wheels.get_target_position()) > 10) ){
-		pros::lcd::print(0, "Working on 2b!");
+	while (elapsed_time < timeout &&
+	       (std::fabs(left_wheels.get_target_position() - left_wheels.get_position()) > 10 ||
+	        std::fabs(right_wheels.get_target_position() - right_wheels.get_position()) > 10)) {
 		pros::delay(10);
-		elapsed_time += 10; // Increment elapsed time by 10 ms
+		elapsed_time += 10;
 	}
-	pros::lcd::print(0, "done 2b!");
+
+	left_wheels.move_velocity(0);
+	right_wheels.move_velocity(0);
+	if (elapsed_time >= timeout) return; // Stop the route if this step timed out.
+	pros::delay(200);
+
+	// ------------------ 2a) Turn right: left motor forward, right motor backward. ------------------
+	left_wheels.tare_position();
+	right_wheels.tare_position();
+
+	left_wheels.move_relative(turn_degrees, 100);
+	right_wheels.move_relative(-turn_degrees, 100);
+
 	elapsed_time = 0;
-	
- }
- ============================ Delete */
+	while (elapsed_time < timeout &&
+	       (std::fabs(left_wheels.get_target_position() - left_wheels.get_position()) > 10 ||
+	        std::fabs(right_wheels.get_target_position() - right_wheels.get_position()) > 10)) {
+		pros::delay(10);
+		elapsed_time += 10;
+	}
 
+	left_wheels.move_velocity(0);
+	right_wheels.move_velocity(0);
+	if (elapsed_time >= timeout) return; // Stop the route if this step timed out.
+	pros::delay(200);
 
+	// ------------------ 2b) Forward 2 m. ------------------
+	left_wheels.tare_position();
+	right_wheels.tare_position();
+
+	left_wheels.move_relative(two_meter_degrees, 100);
+	right_wheels.move_relative(two_meter_degrees, 100);
+
+	elapsed_time = 0;
+	while (elapsed_time < timeout &&
+	       (std::fabs(left_wheels.get_target_position() - left_wheels.get_position()) > 10 ||
+	        std::fabs(right_wheels.get_target_position() - right_wheels.get_position()) > 10)) {
+		pros::delay(10);
+		elapsed_time += 10;
+	}
+
+	left_wheels.move_velocity(0);
+	right_wheels.move_velocity(0);
+	if (elapsed_time >= timeout) return; // Stop the route if this step timed out.
+	pros::delay(200);
+
+	// ------------------ 3) Reverse 2 m: both targets are negative. ------------------
+	left_wheels.tare_position();
+	right_wheels.tare_position();
+
+	left_wheels.move_relative(-two_meter_degrees, 100);
+	right_wheels.move_relative(-two_meter_degrees, 100);
+
+	elapsed_time = 0;
+	while (elapsed_time < timeout &&
+	       (std::fabs(left_wheels.get_target_position() - left_wheels.get_position()) > 10 ||
+	        std::fabs(right_wheels.get_target_position() - right_wheels.get_position()) > 10)) {
+		pros::delay(10);
+		elapsed_time += 10;
+	}
+
+	left_wheels.move_velocity(0);
+	right_wheels.move_velocity(0);
+	if (elapsed_time >= timeout) return; // Stop the route if this step timed out.
+	pros::delay(200);
+
+	// ------------------ 4a) Turn right 180 degrees: twice the 90-degree target. ------------------
+	left_wheels.tare_position();
+	right_wheels.tare_position();
+
+	left_wheels.move_relative(2 * turn_degrees, 100);
+	right_wheels.move_relative(-2 * turn_degrees, 100);
+
+	elapsed_time = 0;
+	while (elapsed_time < timeout &&
+	       (std::fabs(left_wheels.get_target_position() - left_wheels.get_position()) > 10 ||
+	        std::fabs(right_wheels.get_target_position() - right_wheels.get_position()) > 10)) {
+		pros::delay(10);
+		elapsed_time += 10;
+	}
+
+	left_wheels.move_velocity(0);
+	right_wheels.move_velocity(0);
+	if (elapsed_time >= timeout) return; // Stop the route if this step timed out.
+	pros::delay(200);
+
+	// ------------------ 4b) Forward 2 m along the other arm. ------------------
+	left_wheels.tare_position();
+	right_wheels.tare_position();
+
+	left_wheels.move_relative(two_meter_degrees, 100);
+	right_wheels.move_relative(two_meter_degrees, 100);
+
+	elapsed_time = 0;
+	while (elapsed_time < timeout &&
+	       (std::fabs(left_wheels.get_target_position() - left_wheels.get_position()) > 10 ||
+	        std::fabs(right_wheels.get_target_position() - right_wheels.get_position()) > 10)) {
+		pros::delay(10);
+		elapsed_time += 10;
+	}
+
+	left_wheels.move_velocity(0);
+	right_wheels.move_velocity(0);
+	if (elapsed_time >= timeout) return; // Stop the route if this step timed out.
+	pros::delay(200);
+
+	// ------------------ 5) Reverse 2 m to the junction. ------------------
+	left_wheels.tare_position();
+	right_wheels.tare_position();
+
+	left_wheels.move_relative(-two_meter_degrees, 100);
+	right_wheels.move_relative(-two_meter_degrees, 100);
+
+	elapsed_time = 0;
+	while (elapsed_time < timeout &&
+	       (std::fabs(left_wheels.get_target_position() - left_wheels.get_position()) > 10 ||
+	        std::fabs(right_wheels.get_target_position() - right_wheels.get_position()) > 10)) {
+		pros::delay(10);
+		elapsed_time += 10;
+	}
+
+	left_wheels.move_velocity(0);
+	right_wheels.move_velocity(0);
+	if (elapsed_time >= timeout) return; // Stop the route if this step timed out.
+	pros::delay(200);
+
+	// ------------------ 6a) Turn right to face the starting position. ------------------
+	left_wheels.tare_position();
+	right_wheels.tare_position();
+
+	left_wheels.move_relative(turn_degrees, 100);
+	right_wheels.move_relative(-turn_degrees, 100);
+
+	elapsed_time = 0;
+	while (elapsed_time < timeout &&
+	       (std::fabs(left_wheels.get_target_position() - left_wheels.get_position()) > 10 ||
+	        std::fabs(right_wheels.get_target_position() - right_wheels.get_position()) > 10)) {
+		pros::delay(10);
+		elapsed_time += 10;
+	}
+
+	left_wheels.move_velocity(0);
+	right_wheels.move_velocity(0);
+	if (elapsed_time >= timeout) return; // Stop the route if this step timed out.
+	pros::delay(200);
+
+	// ------------------ 6b) Forward back to the starting position. ------------------
+	left_wheels.tare_position();
+	right_wheels.tare_position();
+
+	left_wheels.move_relative(forward_degrees, 100);
+	right_wheels.move_relative(forward_degrees, 100);
+
+	elapsed_time = 0;
+	while (elapsed_time < timeout &&
+	       (std::fabs(left_wheels.get_target_position() - left_wheels.get_position()) > 10 ||
+	        std::fabs(right_wheels.get_target_position() - right_wheels.get_position()) > 10)) {
+		pros::delay(10);
+		elapsed_time += 10;
+	}
+
+	left_wheels.move_velocity(0);
+	right_wheels.move_velocity(0);
+	if (elapsed_time >= timeout) return; // Stop the route if this step timed out.
+	pros::delay(200);
+}
 
 
 // ==========================================================================================================================================================
@@ -207,7 +406,9 @@ void autonomous() {
 
 // Task: Finish the code below so it completes the same T shape as above, but using IMU and distance sensor.
 
-/* ============================ Delete 
+// Original IMU + distance exercise (reference only; not compiled).
+/*
+
 void autonomous() {
 
 	// IMU and Distance Sensor definitions
@@ -275,8 +476,219 @@ void autonomous() {
 }
 
 // Now try using the IMU to drive straight!
+*/
 
-========================================= DELETE */
+
+void imb_autonomous() {
+	IMU imu(IMU_PORT);        // Port 7
+	Distance dist_sensor(6);  // Port 2 is already used by the right motor.
+
+	left_wheels.set_brake_mode(E_MOTOR_BRAKE_BRAKE);
+	right_wheels.set_brake_mode(E_MOTOR_BRAKE_BRAKE);
+	left_wheels.set_encoder_units(E_MOTOR_ENCODER_DEGREES);
+	right_wheels.set_encoder_units(E_MOTOR_ENCODER_DEGREES);
+	left_wheels.brake();
+	right_wheels.brake();
+
+	const int timeout = 15000; // Maximum wait for each movement, in milliseconds
+	const int two_meter_degrees = 1500; // Lesson example: adjust to actually travel 2 m!
+	int elapsed_time = 0;
+
+	// Calibrate before moving. Keep the robot still during calibration.
+	if (imu.reset() == PROS_ERR) return;
+	pros::delay(100);
+	while (imu.is_calibrating() && elapsed_time < timeout) {
+		pros::delay(10);
+		elapsed_time += 10;
+	}
+	if (elapsed_time >= timeout || !std::isfinite(imu.get_rotation())) return;
+	const double starting_angle = imu.get_rotation();
+	double target_angle = starting_angle;
+
+	// ------------------ 1) Drive until 1 m from the wall ------------------
+	// Reset encoders so we can measure this part of the route for the return trip.
+	left_wheels.tare_position();
+	right_wheels.tare_position();
+	elapsed_time = 0;
+
+	while (elapsed_time < timeout) {
+		const int distance = dist_sensor.get(); // Millimeters
+		if (distance == PROS_ERR || distance <= 0 || distance >= 9999) {
+			left_wheels.brake();
+			right_wheels.brake();
+			pros::lcd::set_text(0, "Check distance sensor");
+			return;
+		}
+		if (distance <= 1000) break; // Reached 1 m from the wall
+		left_wheels.move(50);
+		right_wheels.move(50);
+		pros::delay(10);
+		elapsed_time += 10;
+	}
+	left_wheels.brake();
+	right_wheels.brake();
+	if (elapsed_time >= timeout) return;
+	pros::delay(200);
+
+	// Save the distance traveled, expressed as average motor degrees.
+	const double return_degrees =
+		(left_wheels.get_position() + right_wheels.get_position()) / 2.0;
+	if (!std::isfinite(return_degrees)) return;
+
+	// ------------------ 2a) Turn right 90 degrees ------------------
+	// get_rotation() keeps counting past 360 degrees, unlike get_heading().
+	target_angle = starting_angle + 90;
+	elapsed_time = 0;
+	while (elapsed_time < timeout && imu.get_rotation() < target_angle - 2) {
+		// Slow down near the target to reduce overshoot.
+		int turn_power = 50;
+		if (target_angle - imu.get_rotation() < 20) turn_power = 20;
+		left_wheels.move(turn_power);
+		right_wheels.move(-turn_power);
+		pros::delay(10);
+		elapsed_time += 10;
+	}
+	left_wheels.brake();
+	right_wheels.brake();
+	if (elapsed_time >= timeout || !std::isfinite(imu.get_rotation())) return;
+	pros::delay(200);
+
+	// ------------------ 2b) Drive forward 2 m ------------------
+	left_wheels.tare_position();
+	right_wheels.tare_position();
+	left_wheels.move_relative(two_meter_degrees, 100);
+	right_wheels.move_relative(two_meter_degrees, 100);
+
+	elapsed_time = 0;
+	while (elapsed_time < timeout &&
+	       (std::fabs(left_wheels.get_target_position() - left_wheels.get_position()) > 10 ||
+	        std::fabs(right_wheels.get_target_position() - right_wheels.get_position()) > 10)) {
+		pros::delay(10);
+		elapsed_time += 10;
+	}
+	left_wheels.brake();
+	right_wheels.brake();
+	if (elapsed_time >= timeout) return;
+	pros::delay(200);
+
+	// ------------------ 3) Reverse 2 m to the junction ------------------
+	left_wheels.tare_position();
+	right_wheels.tare_position();
+	left_wheels.move_relative(-two_meter_degrees, 100);
+	right_wheels.move_relative(-two_meter_degrees, 100);
+
+	elapsed_time = 0;
+	while (elapsed_time < timeout &&
+	       (std::fabs(left_wheels.get_target_position() - left_wheels.get_position()) > 10 ||
+	        std::fabs(right_wheels.get_target_position() - right_wheels.get_position()) > 10)) {
+		pros::delay(10);
+		elapsed_time += 10;
+	}
+	left_wheels.brake();
+	right_wheels.brake();
+	if (elapsed_time >= timeout) return;
+	pros::delay(200);
+
+	// ------------------ 4a) Turn right 180 degrees (90 + 180 = 270 from the start) ------------------
+	// get_rotation() keeps counting past 360 degrees, unlike get_heading().
+	target_angle = starting_angle + 270;
+	elapsed_time = 0;
+	while (elapsed_time < timeout && imu.get_rotation() < target_angle - 2) {
+		// Slow down near the target to reduce overshoot.
+		int turn_power = 50;
+		if (target_angle - imu.get_rotation() < 20) turn_power = 20;
+		left_wheels.move(turn_power);
+		right_wheels.move(-turn_power);
+		pros::delay(10);
+		elapsed_time += 10;
+	}
+	left_wheels.brake();
+	right_wheels.brake();
+	if (elapsed_time >= timeout || !std::isfinite(imu.get_rotation())) return;
+	pros::delay(200);
+
+	// ------------------ 4b) Drive forward 2 m along the other arm ------------------
+	left_wheels.tare_position();
+	right_wheels.tare_position();
+	left_wheels.move_relative(two_meter_degrees, 100);
+	right_wheels.move_relative(two_meter_degrees, 100);
+
+	elapsed_time = 0;
+	while (elapsed_time < timeout &&
+	       (std::fabs(left_wheels.get_target_position() - left_wheels.get_position()) > 10 ||
+	        std::fabs(right_wheels.get_target_position() - right_wheels.get_position()) > 10)) {
+		pros::delay(10);
+		elapsed_time += 10;
+	}
+	left_wheels.brake();
+	right_wheels.brake();
+	if (elapsed_time >= timeout) return;
+	pros::delay(200);
+
+	// ------------------ 5) Reverse 2 m to the junction ------------------
+	left_wheels.tare_position();
+	right_wheels.tare_position();
+	left_wheels.move_relative(-two_meter_degrees, 100);
+	right_wheels.move_relative(-two_meter_degrees, 100);
+
+	elapsed_time = 0;
+	while (elapsed_time < timeout &&
+	       (std::fabs(left_wheels.get_target_position() - left_wheels.get_position()) > 10 ||
+	        std::fabs(right_wheels.get_target_position() - right_wheels.get_position()) > 10)) {
+		pros::delay(10);
+		elapsed_time += 10;
+	}
+	left_wheels.brake();
+	right_wheels.brake();
+	if (elapsed_time >= timeout) return;
+	pros::delay(200);
+
+	// ------------------ 6a) Turn right 90 degrees (270 + 90 = 360 from the start) ------------------
+	// get_rotation() keeps counting past 360 degrees, unlike get_heading().
+	target_angle = starting_angle + 360;
+	elapsed_time = 0;
+	while (elapsed_time < timeout && imu.get_rotation() < target_angle - 2) {
+		// Slow down near the target to reduce overshoot.
+		int turn_power = 50;
+		if (target_angle - imu.get_rotation() < 20) turn_power = 20;
+		left_wheels.move(turn_power);
+		right_wheels.move(-turn_power);
+		pros::delay(10);
+		elapsed_time += 10;
+	}
+	left_wheels.brake();
+	right_wheels.brake();
+	if (elapsed_time >= timeout || !std::isfinite(imu.get_rotation())) return;
+	pros::delay(200);
+
+	// ------------------ 6b) Drive back along the measured starting section ------------------
+	left_wheels.tare_position();
+	right_wheels.tare_position();
+	left_wheels.move_relative(return_degrees, 100);
+	right_wheels.move_relative(return_degrees, 100);
+
+	elapsed_time = 0;
+	while (elapsed_time < timeout &&
+	       (std::fabs(left_wheels.get_target_position() - left_wheels.get_position()) > 10 ||
+	        std::fabs(right_wheels.get_target_position() - right_wheels.get_position()) > 10)) {
+		pros::delay(10);
+		elapsed_time += 10;
+	}
+	left_wheels.brake();
+	right_wheels.brake();
+	if (elapsed_time >= timeout) return;
+	pros::delay(200);
+
+	pros::lcd::set_text(0, "T route complete");
+}
+
+// Enable only ONE routine at a time by commenting out the other two calls.
+void autonomous() {
+	// timebase_autonomous();
+	// motor_encoding_autonomous();
+	imb_autonomous();
+}
+
 
 
 
@@ -306,7 +718,7 @@ void opcontrol() {
 
 	// Claw and arm definitions
 	Motor claw (CLAW_PORT);
-	Motor arm (ARM_PORT); 
+	Motor arm (ARM_PORT);
 	arm.set_brake_mode(MOTOR_BRAKE_HOLD);
 
 	// Controller definitions
@@ -323,10 +735,10 @@ void opcontrol() {
 		// What input from the controller will control the turning?
 		int left = power + turn;
 		int right = power - turn;
-		
+
 		left_wheels.move(left);
 		right_wheels.move(right);
-			
+
 
 		// Set the arm to move based on the left bumpers
 		if (master.get_digital(DIGITAL_L1)) {
